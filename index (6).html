@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Police Nationale — Nova Life</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#0a111f;--p:#0f1a2e;--p2:#182746;--b:#22355c;--t:#f1ede2;--m:#97a3bb;--a:#b68a3d;--a2:#e0bd7a;--r:#e0706a;--g:#5fb88a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0 0 4px}
+.m{color:var(--m)}.mono{font-family:ui-monospace,monospace}
+#shell{display:flex;min-height:100vh}
+aside{width:244px;flex:none;background:#070d19;padding:16px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{padding:4px 8px 14px;border-bottom:1px solid var(--b);margin-bottom:8px}
+.logo b{font-family:Fraunces,serif;font-size:16px;display:block}.logo span{color:var(--a2);font-size:12px}
+nav a{display:flex;justify-content:space-between;padding:9px 11px;border-radius:5px;cursor:pointer;border-left:2px solid transparent;color:#dcd6c6}
+nav a:hover{background:var(--p)}nav a.on{background:var(--p2);border-left-color:var(--a)}
+.cnt{background:var(--a);color:#0a111f;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700}
+.me{margin-top:auto;border-top:1px solid var(--b);padding-top:12px}.me b{display:block}.me span{color:var(--a2);font-size:12px}
+main{flex:1;min-width:0;padding:30px 40px 60px;max-width:1080px}
+.card{background:var(--p);border:1px solid var(--b);border-radius:8px;padding:18px 20px;margin-top:16px}
+.bar{display:flex;gap:12px;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+input,select,textarea{background:var(--bg);border:1px solid var(--b);color:var(--t);padding:9px 11px;border-radius:5px;font:inherit;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+input[type=checkbox]{width:auto}
+.bar input{max-width:340px}
+button{background:var(--p2);color:var(--t);border:1px solid var(--b);padding:9px 14px;border-radius:5px;cursor:pointer;font:inherit;font-weight:600}
+button:hover{border-color:var(--a)}button:disabled{opacity:.5}
+button.pri{background:linear-gradient(180deg,var(--a2),var(--a));color:#0a111f;border-color:var(--a)}
+button.dng{color:var(--r)}button.sm{padding:4px 9px;font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--m);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--b);font-size:12px}
+td{padding:10px;border-bottom:1px solid var(--b);vertical-align:top}
+tr.c{cursor:pointer}tr.c:hover td{background:var(--p2)}
+label{display:block;margin-top:10px;color:var(--m);font-size:12px}label input,label select,label textarea{margin-top:4px;font-size:14px;color:var(--t)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:var(--p2);margin-right:4px}
+.tag.r{background:#4a1d1d;color:#ffaaa5}.tag.g{background:#143a28;color:#8fe3b5}
+#m{position:fixed;inset:0;background:#000b;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px;z-index:9}
+#m .box{background:var(--p);border:1px solid var(--b);border-radius:10px;padding:22px;width:100%;max-width:660px}
+.list{max-height:280px;overflow:auto;border:1px solid var(--b);border-radius:6px;margin:8px 0;padding:4px}
+.ck{display:block;padding:5px 8px;margin:0;color:var(--t);font-size:13px;cursor:pointer}.ck input{margin:0 8px 0 0}
+.grp{color:var(--a2);font-size:12px;padding:8px 8px 2px;font-weight:600}
+.tot{display:flex;justify-content:space-between;align-items:center;background:#070d19;border:1px solid var(--b);border-radius:8px;padding:14px 18px;margin-top:12px}
+.tot b{font-family:Fraunces,serif;font-size:26px;color:var(--a2)}
+#login{max-width:420px;margin:7vh auto;padding:0 16px}#login .card{padding:28px}
+.err{color:var(--r);min-height:20px;margin-top:8px}
+.tabs{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:6px;margin:14px 0}.tabs button{flex:1;border:0;background:none}.tabs button.on{background:var(--a);color:#0a111f}
+#cb{height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px}
+.msg{max-width:75%;align-self:flex-start}.msg.me{align-self:flex-end}.msg small{color:var(--m);display:block;font-size:11px}
+.msg div{background:var(--p2);padding:7px 11px;border-radius:10px;word-break:break-word}.msg.me div{background:var(--a);color:#0a111f}
+@media(max-width:800px){#shell{flex-direction:column}aside{width:100%;height:auto;position:static}main{padding:18px}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="m" onclick="if(event.target===this)closeM()"><div class="box" id="mb"></div></div>
+<script>
+/* ===== CONFIG ===== */
+const FB={databaseURL:"https://fdo-belle-roche-default-rtdb.europe-west1.firebasedatabase.app",projectId:"fdo-belle-roche"};
+const WEBHOOK="https://discord.com/api/webhooks/1576353275610005677/FqXDFELmtr_chC1lBfmrnw5gS8IYlx73nQOtiJHuuT4HwowwB05KGhSPNihOzSe3UgJa";
+const BOOT_CODE="PROCUREUR-2026"; // code de 1re inscription (grade Directeur général)
+const DB_ROOT="pn_v3";
+
+/* ===== Données par défaut ===== */
+const GR='Adjoint de sécurité (ADS)|1;Élève gardien de la paix|1;Gardien de la paix|1;Brigadier de police|1;Brigadier-chef de police|1;Major de police|1;Major de police échelon exceptionnel|1;Lieutenant de police|1;Capitaine de police|5;Commandant de police|5;Commandant divisionnaire de police|5;Commandant de police échelon fonctionnel|5;Commissaire de police|8;Commissaire divisionnaire de police|8;Contrôleur général de la Police nationale|8;Inspecteur général de la Police nationale|8;Directeur général de la Police nationale|8'
+ .split(';').map((s,i)=>{const[n,p]=s.split('|');return{id:i+1,nom:n,perm:+p}});
+const ROWS=`CP 433-5|Outrage à agent dépositaire de l'autorité|c|7500|0|
+CP 433-7|Rébellion|c|30000|0|2 ans de prison (3 en réunion)
+CP 433-3|Menaces envers un agent|c|45000|0|3 ans de prison
+CP 222-13|Violences sur agent (ITT 8 j ou moins)|c|45000|0|3 ans de prison
+CR L233-1|Refus d'obtempérer|c|15000|6|1 an de prison
+CR L233-1 aggr.|Refus d'obtempérer aggravé (mise en danger)|c|75000|6|5 ans de prison
+CP 434-27|Évasion|c|45000|0|3 ans de prison
+CP 433-12|Usurpation de fonction|c|30000|0|2 ans de prison
+CP R623-2|Tapage injurieux ou nocturne|c|450|0|
+CP R3353-1|Ivresse publique manifeste|c|150|0|
+CR R413-14|Excès de vitesse < 20 km/h (limite > 50)|r|68|1|
+CR R413-14|Excès de vitesse < 20 km/h (limite ≤ 50)|r|135|1|
+CR R413-14|Excès de vitesse 20 à 30 km/h|r|135|2|
+CR R413-14|Excès de vitesse 30 à 40 km/h|r|135|3|
+CR R413-14|Excès de vitesse 40 à 50 km/h|r|135|4|Suspension du permis possible
+CR R413-14|Excès de vitesse ≥ 50 km/h|r|1500|6|Suspension jusqu'à 3 ans, confiscation
+CR R412-30|Feu rouge grillé|r|135|4|
+CR R415-6|Stop non respecté|r|135|4|
+CR R412-6-1|Téléphone tenu en main|r|135|3|
+CR R412-1|Défaut de ceinture|r|135|3|
+CR R431-1|Défaut de casque (2 roues)|r|135|3|
+CR R412-19|Franchissement de ligne continue|r|135|3|
+CR R412-28|Sens interdit|r|135|4|
+CR R417-10|Stationnement gênant|r|35|0|
+CR R417-11|Stationnement très gênant|r|135|0|Fourrière possible
+CR L324-2|Défaut d'assurance|r|3750|0|Suspension, confiscation possibles
+CR L221-2|Conduite sans permis|r|15000|0|1 an de prison
+CR L224-16|Conduite malgré suspension du permis|r|15000|0|1 an de prison
+CR R234-1|Alcool au volant (0,5 à 0,8 g/L)|r|135|6|Suspension possible
+CR L234-1|Alcool au volant (délit, 0,8 g/L et +)|r|4500|6|2 ans de prison
+CR L235-1|Conduite après usage de stupéfiants|r|4500|6|2 ans de prison
+CR L234-8|Refus de vérification alcool/stupéfiants|r|4500|6|2 ans de prison
+CR L231-1|Délit de fuite|r|75000|6|3 ans de prison
+CR L236-1|Rodéo motorisé|r|15000|0|1 an de prison, confiscation
+CR 221-6-1|Homicide involontaire au volant|r|75000|6|5 ans de prison (10 si aggravé)
+CP 221-1|Meurtre|d|0|0|30 ans de réclusion criminelle
+CP 221-3|Assassinat|d|0|0|Réclusion criminelle à perpétuité
+CP 221-6|Homicide involontaire|d|45000|0|3 ans de prison
+CP 222-1|Torture et actes de barbarie|d|0|0|15 ans de réclusion criminelle
+CP 222-9|Violences avec mutilation|d|150000|0|10 ans de prison
+CP 222-11|Violences ITT > 8 jours|d|45000|0|3 ans de prison
+CP R624-1|Violences légères (sans ITT)|d|750|0|
+CP 222-17|Menaces de crime ou délit|d|7500|0|6 mois de prison
+CP 222-18|Menaces de mort|d|45000|0|3 ans de prison
+CP 222-23|Viol|d|0|0|15 ans de réclusion criminelle
+CP 222-27|Agression sexuelle|d|75000|0|5 ans de prison
+CP 222-33|Harcèlement sexuel|d|30000|0|2 ans de prison
+CP 223-1|Mise en danger d'autrui|d|15000|0|1 an de prison
+CP 223-6|Non-assistance à personne en danger|d|75000|0|5 ans de prison
+CP 224-1|Séquestration / enlèvement|d|0|0|20 ans de réclusion criminelle
+CP 226-4|Violation de domicile|d|15000|0|1 an de prison
+CP 226-4-1|Usurpation d'identité|d|15000|0|1 an de prison
+CP 311-3|Vol simple|d|45000|0|3 ans de prison
+CP 311-4|Vol aggravé|d|75000|0|5 ans de prison
+CP 311-5|Vol avec violences|d|100000|0|7 ans de prison
+CP 311-9|Vol à main armée / bande organisée|d|0|0|20 ans de réclusion criminelle
+CP 312-1|Extorsion|d|100000|0|7 ans de prison
+CP 313-1|Escroquerie|d|375000|0|5 ans de prison
+CP 321-1|Recel|d|375000|0|5 ans de prison
+CP 322-1|Dégradation de bien|d|30000|0|2 ans de prison
+CP 322-6|Destruction par incendie/explosif|d|150000|0|10 ans de prison
+CP 324-1|Blanchiment|d|375000|0|5 ans de prison
+CP 441-1|Faux et usage de faux|d|45000|0|3 ans de prison
+CP 433-1|Corruption active|d|1000000|0|10 ans de prison
+CP 450-1|Association de malfaiteurs|d|150000|0|10 ans de prison
+CP L3421-1|Usage de stupéfiants|d|3750|0|1 an de prison
+CP 222-39|Cession de stupéfiants (usage perso)|d|75000|0|5 ans de prison
+CP 222-37|Détention / transport / vente de stupéfiants|d|7500000|0|10 ans de prison
+CP 222-35|Production de stupéfiants|d|7500000|0|20 ans de réclusion criminelle
+CP L2339-5|Arme cat. A/B sans autorisation|d|75000|0|5 ans de prison, confiscation
+CP L2339-9|Port d'arme sans motif légitime|d|15000|0|1 an de prison, confiscation`
+ .split('
+').map((l,i)=>{const[a,t,c,f,p,pe]=l.split('|');return{id:i+1,art:a,t,c,f:+f,p:+p,pe:pe||''}});
+const CATS={c:'Attitudes envers les forces de l'ordre',r:'Code de la route',d:'Délits et crimes'};
+
+/* ===== Base Firebase (partagée en direct) ===== */
+const KEYS=['grades','codes','users','inf','cit','ints','wanted','seized','rap'];
+let D={},db,last={},ready=false,me=null,page='cit',q='',CH=[];
+KEYS.forEach(k=>D[k]=[]);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const eur=n=>new Intl.NumberFormat('fr-FR').format(n)+' €';
+const fd=i=>new Date(i).toLocaleString('fr-FR');
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pn$'+s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+function save(){KEYS.forEach(k=>{const j=JSON.stringify(D[k]);if(j!==last[k]){last[k]=j;db.ref(DB_ROOT+'/'+k).set(JSON.parse(j))}})}
+function init(){
+ $('#root').innerHTML='<p class="m" style="padding:30px">Connexion à la base…</p>';
+ firebase.initializeApp(FB);db=firebase.database();
+ db.ref(DB_ROOT).on('value',s=>{const v=s.val();
+  if(!v||!v.grades){D.grades=GR;D.inf=ROWS;D.codes=[{code:BOOT_CODE,gid:GR.length,max:1,used:0,on:true}];KEYS.forEach(k=>last[k]='');save();return}
+  KEYS.forEach(k=>{const x=v[k];D[k]=Array.isArray(x)?x:Object.values(x||{});last[k]=JSON.stringify(D[k])});
+  me=D.users.find(u=>u.id===localStorage.getItem('pn_s')&&u.on!==false)||null;
+  if(!ready){ready=true;app();initChat()}else refresh()},err=>{
+  $('#root').innerHTML='<div style="padding:30px;color:#e0706a"><b>Erreur Firebase :</b> '+e(err.message)+'<br><span class="m">Vérifie que les règles Realtime Database autorisent read/write = true.</span></div>';
+ });
+}
+function refresh(){if(!me||$('#m').style.display==='flex'||page==='cha'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;go(page,1)}
+const gr=u=>D.grades.find(g=>g.id===u?.gid);
+const perm=()=>gr(me)?.perm||1;
+const aName=id=>{const u=D.users.find(x=>x.id===id);return u?u.prenom+' '+u.nom:'Agent'};
+const infT=id=>{const f=D.inf.find(x=>x.id===id);return f?f.t:'?'};
+const hook=(title,f)=>{if(!WEBHOOK)return;fetch(WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'Police Nationale — Nova Life',embeds:[{title,color:0xb68a3d,timestamp:new Date().toISOString(),fields:f.map(([name,value])=>({name,value:String(value||'—').slice(0,1000),inline:true}))}]})}).catch(()=>{})};
+const modal=h=>{$('#mb').innerHTML=h;$('#m').style.display='flex'};
+const closeM=()=>$('#m').style.display='none';
+
+/* ===== Connexion / inscription ===== */
+let lm='login';
+const loginV=()=>`<div id="login"><div class="card"><h1>Police Nationale</h1><p class="m">Portail interne — Nova Life</p>
+<div class="tabs"><button class="${lm=='login'?'on':''}" onclick="lm='login';app()">Connexion</button><button class="${lm=='signup'?'on':''}" onclick="lm='signup';app()">Créer un compte</button></div>
+<label>Prénom RP<input id="lp" autocomplete="off"></label><label>Nom RP<input id="ln" autocomplete="off"></label>
+<label>Mot de passe${lm=='signup'?' (6 caractères min.)':''}<input id="lw" type="password" ${lm=='login'?'onkeydown="if(event.key==='Enter')auth()"':''}></label>
+${lm=='signup'?'<label>Code d'accès policier<input id="lc" autocomplete="off" onkeydown="if(event.key==='Enter')auth()"></label>':''}
+<div class="err" id="le"></div><button class="pri" style="width:100%" onclick="auth()">${lm=='login'?'Se connecter':'Créer mon compte'}</button></div></div>`;
+async function auth(){const p=$('#lp').value.trim(),n=$('#ln').value.trim(),w=$('#lw').value,er=t=>$('#le').textContent=t;
+ if(!p||!n||!w)return er('Remplis tous les champs.');
+ const key=norm(p)+'.'+norm(n),h=await hash(w);
+ if(lm==='login'){const u=D.users.find(x=>x.key===key);
+  if(!u||u.hash!==h)return er('Identifiants incorrects.');
+  if(u.on===false)return er('Compte désactivé : contacte la Direction.');
+  me=u}
+ else{const c=$('#lc').value.trim(),isBoot=(c===BOOT_CODE&&D.users.length===0),k=isBoot?{gid:GR.length,used:0}:D.codes.find(x=>x.code===c&&x.on!==false&&x.used<x.max);
+  if(w.length<6)return er('Mot de passe trop court.');
+  if(D.users.some(x=>x.key===key))return er('Ce nom est déjà utilisé : connecte-toi.');
+  if(!k)return er('Code invalide, désactivé ou épuisé.');
+  k.used++;me={id:uid(),key,nom:n,prenom:p,hash:h,gid:k.gid,mat:'PN-'+Math.floor(1000+Math.random()*9000),on:true};
+  D.users.push(me);save()}
+ localStorage.setItem('pn_s',me.id);page='cit';app()}
+function logout(){localStorage.removeItem('pn_s');me=null;app()}
+
+/* ===== Coquille ===== */
+const NAV=[['cit','Citoyens'],['int','Nouvelle interpellation'],['ame','Amendes en cours'],['gav','Garde à vue'],['wan','Recherchés'],['sei','Saisies de véhicules'],['rap','Rapports'],['cha','Chat interne'],['pen','Code pénal'],['adm','Administration',8]];
+const gavL=()=>D.ints.filter(i=>i.gav&&!i.rel),ameL=()=>D.ints.filter(i=>!i.paye);
+function app(){const r=$('#root');if(!me){r.innerHTML=loginV();return}
+ r.innerHTML=`<div id="shell"><aside><div class="logo"><b>Police Nationale</b><span>Nova Life</span></div><nav id="nv"></nav>
+ <div class="me"><b>${e(me.prenom)} ${e(me.nom)}</b><span>${e(gr(me)?.nom)} · ${e(me.mat)}</span><br><button class="sm" style="margin-top:8px" onclick="logout()">Déconnexion</button></div></aside><main id="main"></main></div>`;go(page)}
+function go(p,keep){if(p==='int'){fInt();return}if(p==='adm'&&perm()<8)p='cit';page=p;if(!keep)q='';
+ $('#nv').innerHTML=NAV.filter(x=>!x[2]||perm()>=x[2]).map(x=>{const n=x[0]==='ame'?ameL().length:x[0]==='gav'?gavL().length:0;
+  return`<a class="${page===x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}${n?`<span class="cnt">${n}</span>`:''}</a>`}).join('');
+ $('#main').innerHTML=({cit:vCit,ame:vAme,gav:vGav,wan:vWan,sei:vSei,rap:vRap,cha:vCha,pen:vPen,adm:vAdm}[p])();
+ if(keep&&$('#sq')){$('#sq').focus();$('#sq').setSelectionRange(99,99)}
+ if(p==='cha')renderChat()}
+
+/* ===== Citoyens ===== */
+const vCit=()=>{const l=D.cit.filter(c=>(c.nom+' '+c.prenom).toLowerCase().includes(q.toLowerCase()));
+ return`<h1>Citoyens</h1><p class="m">Recherche une identité existante ou crée une nouvelle fiche.</p><div class="card"><div class="bar"><input id="sq" placeholder="Rechercher par nom ou prénom" value="${e(q)}" oninput="q=this.value;go('cit',1)"><button class="pri" onclick="fCit()">+ Nouvelle identité</button></div>
+ <table><tr><th>Nom<th>Naissance<th>Téléphone<th></tr>${l.map(c=>`<tr class="c" onclick="fiche('${c.id}')"><td>${e(c.nom)} ${e(c.prenom)}<td>${e(c.nais)||'—'}<td>${e(c.tel)||'—'}<td>${c.s?'<span class="tag r">Fiché S</span>':''}${D.wanted.some(w=>w.cid===c.id&&!w.done)?'<span class="tag r">Recherché</span>':''}</tr>`).join('')||'<tr><td colspan="4" class="m">Aucune fiche pour le moment.'}</table></div>`};
+const fCit=()=>modal(`<h2>Nouvelle identité</h2><div class="row"><label>Nom<input id="cn"></label><label>Prénom<input id="cp"></label></div><div class="row"><label>Date de naissance<input id="cd" type="date"></label><label>Téléphone<input id="ct"></label></div><label>Adresse<input id="ca"></label><br><button class="pri" onclick="sCit()">Créer la fiche</button> <button onclick="closeM()">Annuler</button>`);
+function sCit(){const n=$('#cn').value.trim(),p=$('#cp').value.trim();if(!n||!p)return alert('Nom et prénom requis.');
+ D.cit.unshift({id:uid(),nom:n,prenom:p,nais:$('#cd').value,tel:$('#ct').value,adr:$('#ca').value,s:false});save();closeM();go('cit')}
+function fiche(id){const c=D.cit.find(x=>x.id===id);if(!c)return;const l=D.ints.filter(i=>i.cid===id);
+ modal(`<h2>${e(c.prenom)} ${e(c.nom)} ${c.s?'<span class="tag r">Fiché S</span>':''}</h2><p class="m">Né(e) le ${e(c.nais)||'—'} · ${e(c.tel)||'pas de téléphone'} · ${e(c.adr)||'adresse inconnue'}</p>
+ <h3 style="margin-top:14px">Casier judiciaire</h3><table>${l.map(i=>`<tr><td>${fd(i.date)}<td>${i.inf.map(x=>e(infT(x))).join(', ')}${i.gav?' <span class="tag">GAV</span>':''}<td>${eur(i.total)} ${i.paye?'<span class="tag g">Payée</span>':'<span class="tag r">Impayée</span>'}<td class="m">${e(aName(i.aid))}</tr>`).join('')||'<tr><td class="m">Casier vierge.'}</table><br>
+ <button class="pri" onclick="fInt('${id}')">Nouvelle interpellation</button> ${perm()>=5?`<button onclick="togS('${id}')">${c.s?'Lever le fiché S':'Marquer fiché S'}</button>`:''} ${perm()>=8?`<button class="dng" onclick="delCit('${id}')">Supprimer</button>`:''}`)}
+function togS(id){const c=D.cit.find(x=>x.id===id);c.s=!c.s;save();closeM();go(page)}
+function delCit(id){if(confirm('Supprimer cette fiche et tout son casier ?')){D.cit=D.cit.filter(c=>c.id!==id);D.ints=D.ints.filter(i=>i.cid!==id);save();closeM();go(page)}}
+
+/* ===== Interpellation ===== */
+function fInt(cid){if(!D.cit.length)return alert("Crée d'abord une identité dans Citoyens.");
+ modal(`<h2>Nouvelle interpellation</h2><label>Citoyen<select id="ic">${D.cit.map(c=>`<option value="${c.id}" ${c.id===cid?'selected':''}>${e(c.nom)} ${e(c.prenom)}`).join('')}</select></label>
+ <label>Infractions constatées<input placeholder="Filtrer (nom ou article)" oninput="filt(this.value)"></label>
+ <div class="list">${Object.entries(CATS).map(([k,v])=>`<div class="grp">${v}</div>`+D.inf.filter(f=>f.c===k&&f.on!==false).map(f=>`<label class="ck" data-s="${e((f.art+' '+f.t).toLowerCase())}"><input type="checkbox" value="${f.id}" onchange="tot()">${e(f.art)} · ${e(f.t)} <span class="m">(${eur(f.f)}${f.p?' · '+f.p+' pts':''}${f.pe?' · '+e(f.pe):''})</span></label>`).join('')).join('')}</div>
+ <div class="row"><label>Lieu<input id="il"></label><label>Notes<input id="in"></label></div>
+ <label style="color:var(--t)"><input type="checkbox" id="ig" onchange="tot()"> Placer en garde à vue (amende doublée)</label>
+ <label>Durée de la garde à vue<select id="id"><option>1h<option>2h<option>4h<option selected>6h<option>12h<option>24h<option>48h</select></label>
+ <div class="tot"><span class="m">Total de l'amende</span><b id="tt">0 €</b></div><br><button class="pri" onclick="sInt()">Enregistrer l'interpellation</button> <button onclick="closeM()">Annuler</button>`)}
+const filt=v=>{v=v.toLowerCase();$$('.ck').forEach(x=>x.style.display=x.dataset.s.includes(v)?'':'none')};
+const sel=()=>$$('.ck input:checked').map(i=>+i.value);
+function tot(){let t=sel().reduce((s,id)=>s+(D.inf.find(f=>f.id===id)?.f||0),0);if($('#ig').checked)t*=2;$('#tt').textContent=eur(t)}
+function sInt(){const ids=sel();if(!ids.length)return alert('Choisis au moins une infraction.');
+ const c=D.cit.find(x=>x.id===$('#ic').value),g=$('#ig').checked;let t=ids.reduce((s,id)=>s+(D.inf.find(f=>f.id===id)?.f||0),0);if(g)t*=2;
+ D.ints.unshift({id:uid(),cid:c.id,aid:me.id,inf:ids,total:t,gav:g,gd:g?$('#id').value:'',lieu:$('#il').value,notes:$('#in').value,paye:false,rel:false,date:new Date().toISOString()});save();closeM();
+ hook('🚓 Nouvelle interpellation',[['Citoyen',c.prenom+' '+c.nom],['Montant',eur(t)],['Agent',me.prenom+' '+me.nom+' ('+me.mat+')'],['Lieu',$('#il').value],['Garde à vue',g?'Oui — '+$('#id').value:'Non'],['Infractions',ids.map(infT).join(', ')]]);
+ go(page)}
+
+/* ===== Amendes / Garde à vue ===== */
+const cn=id=>{const c=D.cit.find(x=>x.id===id);return c?c.prenom+' '+c.nom:'Citoyen supprimé'};
+const vAme=()=>`<h1>Amendes en cours</h1><p class="m">Amendes non réglées. Valide un paiement au guichet en un clic.</p><div class="card"><table><tr><th>Citoyen<th>Montant<th>Motif<th>Date<th></tr>${ameL().map(i=>`<tr><td>${e(cn(i.cid))}<td><b>${eur(i.total)}</b><td class="m">${i.inf.map(x=>e(infT(x))).join(', ')}<td>${fd(i.date)}<td><button class="sm pri" onclick="pay('${i.id}')">Marquer payée</button> ${perm()>=8?`<button class="sm dng" onclick="delInt('${i.id}')">×</button>`:''}</tr>`).join('')||'<tr><td colspan="5" class="m">Aucune amende en attente.'}</table></div>`;
+const pay=id=>{if(confirm('Confirmer le paiement ?')){D.ints.find(i=>i.id===id).paye=true;save();go('ame')}};
+const delInt=id=>{if(confirm('Supprimer cette interpellation ?')){D.ints=D.ints.filter(i=>i.id!==id);save();go(page)}};
+const vGav=()=>`<h1>Garde à vue</h1><p class="m">Citoyens actuellement en garde à vue.</p><div class="card"><table><tr><th>Citoyen<th>Début<th>Durée<th>Fin prévue<th></tr>${gavL().map(i=>{const f=new Date(i.date);f.setHours(f.getHours()+(parseInt(i.gd)||0));return`<tr><td>${e(cn(i.cid))}<td>${fd(i.date)}<td>${e(i.gd)}<td>${f.toLocaleString('fr-FR')}${f<new Date()?' <span class="tag r">Dépassée</span>':''}<td><button class="sm" onclick="relGav('${i.id}')">Libérer</button></tr>`}).join('')||'<tr><td colspan="5" class="m">Personne en garde à vue.'}</table></div>`;
+const relGav=id=>{D.ints.find(i=>i.id===id).rel=true;save();go('gav')};
+
+/* ===== Recherchés ===== */
+const vWan=()=>`<h1>Citoyens recherchés</h1><p class="m">Mandats de recherche actifs. Émission et levée : Commandement et +.</p>
+${perm()>=5?`<div class="card"><h3>Émettre un mandat</h3><div class="row"><label>Citoyen<select id="wc">${D.cit.map(c=>`<option value="${c.id}">${e(c.nom)} ${e(c.prenom)}`).join('')}</select></label><label>Motif<input id="wm"></label></div><br><button class="pri" onclick="addWan()">Émettre le mandat</button></div>`:''}
+<div class="card"><table><tr><th>Citoyen<th>Motif<th>Émis<th></tr>${D.wanted.filter(w=>!w.done).map(w=>`<tr><td>${e(cn(w.cid))}<td>${e(w.motif)}<td class="m">${fd(w.date)}<br>${e(aName(w.aid))}<td>${perm()>=5?`<button class="sm" onclick="endWan('${w.id}')">Lever</button>`:''}</tr>`).join('')||'<tr><td colspan="4" class="m">Aucun mandat actif.'}</table></div>`;
+function addWan(){const m=$('#wm').value.trim();if(!D.cit.length||!m)return alert('Choisis un citoyen et un motif.');
+ D.wanted.unshift({id:uid(),cid:$('#wc').value,motif:m,aid:me.id,date:new Date().toISOString(),done:false});save();
+ hook('🚨 Mandat de recherche',[['Citoyen',cn($('#wc').value)],['Motif',m],['Émis par',me.prenom+' '+me.nom]]);go('wan')}
+const endWan=id=>{D.wanted.find(w=>w.id===id).done=true;save();go('wan')};
+
+/* ===== Saisies de véhicules ===== */
+const vSei=()=>`<h1>Saisies de véhicules</h1><p class="m">Véhicules saisis ou mis en fourrière.</p><div class="card"><h3>Nouvelle saisie</h3><div class="row"><label>Plaque<input id="sp" placeholder="AB-123-CD"></label><label>Modèle<input id="sm"></label></div><div class="row"><label>Propriétaire<input id="so"></label><label>Motif<input id="sx"></label></div><br><button class="pri" onclick="addSei()">Enregistrer la saisie</button></div>
+<div class="card"><table><tr><th>Plaque<th>Véhicule<th>Propriétaire<th>Motif<th>Statut<th></tr>${D.seized.map(s=>`<tr><td><b class="mono">${e(s.plaque)}</b><td>${e(s.modele)}<td>${e(s.proprio)}<td>${e(s.motif)}<br><span class="m">${fd(s.date)} · ${e(aName(s.aid))}</span><td>${s.rest?'<span class="tag g">Restitué</span>':'<span class="tag r">Saisi</span>'}<td>${s.rest?'':`<button class="sm" onclick="resSei('${s.id}')">Restituer</button> `}${perm()>=8?`<button class="sm dng" onclick="delSei('${s.id}')">×</button>`:''}</tr>`).join('')||'<tr><td colspan="6" class="m">Aucune saisie.'}</table></div>`;
+function addSei(){const p=$('#sp').value.trim().toUpperCase();if(!p)return alert('Plaque obligatoire.');
+ D.seized.unshift({id:uid(),plaque:p,modele:$('#sm').value,proprio:$('#so').value,motif:$('#sx').value,aid:me.id,date:new Date().toISOString(),rest:false});save();
+ hook('🚗 Véhicule saisi',[['Plaque',p],['Modèle',$('#sm').value],['Propriétaire',$('#so').value],['Motif',$('#sx').value],['Agent',me.prenom+' '+me.nom]]);go('sei')}
+const resSei=id=>{D.seized.find(s=>s.id===id).rest=true;save();go('sei')},delSei=id=>{if(confirm('Supprimer cette saisie ?')){D.seized=D.seized.filter(s=>s.id!==id);save();go('sei')}};
+
+/* ===== Rapports ===== */
+const vRap=()=>`<h1>Rapports de service</h1><p class="m">Main courante, visible par tout le service.</p><div class="card"><label>Titre<input id="rt"></label><label>Compte-rendu<textarea id="rc" rows="4"></textarea></label><br><button class="pri" onclick="addRap()">Publier le rapport</button></div>
+${D.rap.map(r=>`<div class="card"><div class="bar" style="margin:0"><div><h3>${e(r.t)}</h3><span class="m">${e(aName(r.aid))} · ${fd(r.date)}</span></div>${perm()>=8?`<button class="sm dng" onclick="delRap('${r.id}')">Supprimer</button>`:''}</div><p style="white-space:pre-wrap">${e(r.c)}</p></div>`).join('')}`;
+function addRap(){const t=$('#rt').value.trim(),c=$('#rc').value.trim();if(!t||!c)return;D.rap.unshift({id:uid(),t,c,aid:me.id,date:new Date().toISOString()});save();go('rap')}
+const delRap=id=>{if(confirm('Supprimer ce rapport ?')){D.rap=D.rap.filter(r=>r.id!==id);save();go('rap')}};
+
+/* ===== Chat (temps réel) ===== */
+const vCha=()=>`<h1>Chat interne</h1><p class="m">Discussion en direct entre policiers.</p><div class="card"><div id="cb"></div><div class="bar" style="margin:10px 0 0"><input id="ci" style="max-width:none;flex:1" placeholder="Écrire un message…" autocomplete="off" onkeydown="if(event.key==='Enter')sendC()"><button class="pri" onclick="sendC()">Envoyer</button></div></div>`;
+function initChat(){db.ref(DB_ROOT+'chat').limitToLast(100).on('child_added',s=>{const v=s.val();CH.push(v);if(page==='cha'&&$('#cb'))addMsg(v)})}
+function addMsg(v){const b=$('#cb'),d=document.createElement('div');d.className='msg'+(v.u===me.id?' me':'');d.innerHTML=`<small>${e(v.u===me.id?'Toi':v.n)} · ${new Date(v.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</small><div>${e(v.m)}</div>`;b.appendChild(d);b.scrollTop=b.scrollHeight}
+const renderChat=()=>CH.forEach(addMsg);
+function sendC(){const i=$('#ci'),m=i.value.trim();if(!m)return;i.value='';db.ref(DB_ROOT+'chat').push({u:me.id,n:me.prenom+' '+me.nom,m,t:Date.now()})}
+
+/* ===== Code pénal ===== */
+const vPen=()=>{const a=perm()>=8,l=D.inf.filter(f=>(f.art+' '+f.t).toLowerCase().includes(q.toLowerCase()));
+ return`<h1>Code pénal</h1><p class="m">${a?'Tu peux modifier les amendes et les peines directement dans le tableau.':'Consultation. Seule la Direction modifie les sanctions.'}</p><div class="card"><div class="bar"><input id="sq" placeholder="Rechercher une infraction ou un article" value="${e(q)}" oninput="q=this.value;go('pen',1)">${a?'<button class="pri" onclick="fPen()">+ Ajouter</button>':''}</div>
+ <table><tr><th>Article<th>Infraction<th>Amende<th>Points<th>Peine<th></tr>${l.map(f=>`<tr${f.on===false?' style="opacity:.5"':''}><td class="mono">${e(f.art)}<td>${e(f.t)}<td>${a?`<input type="number" value="${f.f}" style="width:110px" onchange="pSet(${f.id},'f',+this.value)">`:eur(f.f)}<td>${a?`<input type="number" value="${f.p}" style="width:60px" onchange="pSet(${f.id},'p',+this.value)">`:f.p||'—'}<td>${a?`<input value="${e(f.pe)}" onchange="pSet(${f.id},'pe',this.value)">`:e(f.pe)||'—'}<td>${a?`<button class="sm" onclick="pTog(${f.id})">${f.on===false?'Activer':'Désactiver'}</button>`:''}</tr>`).join('')}</table></div>`};
+const pSet=(id,k,v)=>{D.inf.find(f=>f.id===id)[k]=v;save()},pTog=id=>{const f=D.inf.find(x=>x.id===id);f.on=f.on===false;save();go('pen',1)};
+const fPen=()=>modal(`<h2>Nouvelle infraction</h2><div class="row"><label>Article<input id="pa"></label><label>Infraction<input id="pt"></label></div><div class="row"><label>Catégorie<select id="pc"><option value="c">Attitudes envers les FDO<option value="r">Code de la route<option value="d" selected>Délits et crimes</select></label><label>Amende (€)<input id="pf" type="number" value="0"></label></div><div class="row"><label>Points retirés<input id="pp" type="number" value="0"></label><label>Peine<input id="pe"></label></div><br><button class="pri" onclick="sPen()">Ajouter</button>`);
+function sPen(){if(!$('#pt').value.trim())return;D.inf.push({id:Math.max(0,...D.inf.map(f=>f.id))+1,art:$('#pa').value,t:$('#pt').value.trim(),c:$('#pc').value,f:+$('#pf').value||0,p:+$('#pp').value||0,pe:$('#pe').value});save();closeM();go('pen')}
+
+/* ===== Administration (Direction) ===== */
+function vAdm(){const gs=D.grades,opt=(id)=>gs.slice().reverse().map(g=>`<option value="${g.id}" ${g.id===id?'selected':''}>${e(g.nom)}</option>`).join('');
+ return`<h1>Administration</h1><p class="m">Grades, agents et codes d'accès. Direction uniquement.</p>
+ <div class="card"><h3>Grades et hiérarchie</h3><p class="m">Le plus haut en premier. Droits : Agent, Commandement (mandats, fichés S) ou Direction (administration).</p>
+ ${gs.map((g,i)=>[g,i]).reverse().map(([g,i])=>{const n=D.users.filter(u=>u.gid===g.id).length;return`<div class="bar" style="margin:0;padding:7px 0;border-bottom:1px solid var(--b);align-items:center"><span><button class="sm" onclick="gMv(${g.id},1)" ${i==gs.length-1?'disabled':''}>▲</button> <button class="sm" onclick="gMv(${g.id},-1)" ${i==0?'disabled':''}>▼</button></span><input style="flex:1;max-width:none;min-width:170px" value="${e(g.nom)}" onchange="gSet(${g.id},'nom',this.value)"><select style="width:150px" onchange="gSet(${g.id},'perm',+this.value)" ${g.id===me.gid?'disabled':''}><option value="1" ${g.perm==1?'selected':''}>Agent<option value="5" ${g.perm==5?'selected':''}>Commandement<option value="8" ${g.perm==8?'selected':''}>Direction</select><span class="m" style="width:70px">${n} agent${n>1?'s':''}</span><button class="sm dng" onclick="gDel(${g.id})">×</button></div>`}).join('')}
+ <div class="row" style="margin-top:12px"><label>Nouveau grade<input id="gn"></label><label>Droits<select id="gp"><option value="1">Agent<option value="5">Commandement<option value="8">Direction</select></label></div><br><button class="pri" onclick="gAdd()">Créer le grade (en haut de la hiérarchie)</button></div>
+ <div class="card"><h3>Agents</h3><table><tr><th>Nom<th>Matricule<th>Grade<th></tr>${D.users.map(u=>`<tr><td>${e(u.prenom)} ${e(u.nom)}<td class="mono">${e(u.mat)}<td><select onchange="uSet('${u.id}','gid',+this.value)" ${u.id===me.id?'disabled':''}>${opt(u.gid)}</select><td>${u.id===me.id?'':`<button class="sm ${u.on===false?'':'dng'}" onclick="uTog('${u.id}')">${u.on===false?'Réactiver':'Désactiver'}</button>`}</tr>`).join('')}</table></div>
+ <div class="card"><h3>Codes d'accès</h3><p class="m">Un nouvel agent s'inscrit avec un de ces codes et reçoit le grade associé.</p><div class="row"><label>Grade attribué<select id="kg">${opt(0)}</select></label><label>Utilisations autorisées<input id="km" type="number" value="1" min="1"></label></div><br><button class="pri" onclick="kAdd()">Générer un code</button>
+ <table style="margin-top:12px"><tr><th>Code<th>Grade<th>Utilisé<th></tr>${D.codes.map(k=>`<tr><td class="mono"><b>${e(k.code)}</b><td>${e(D.grades.find(g=>g.id===k.gid)?.nom)}<td>${k.used}/${k.max} ${k.on===false?'<span class="tag r">Désactivé</span>':''}<td><button class="sm" onclick="kTog('${e(k.code)}')">${k.on===false?'Réactiver':'Désactiver'}</button> <button class="sm dng" onclick="kDel('${e(k.code)}')">×</button></tr>`).join('')}</table></div>
+ <div class="card"><h3>Zone dangereuse</h3><button class="dng" onclick="resetAll()">Tout effacer (pour tout le monde)</button></div>`}
+function gMv(id,d){const g=D.grades,i=g.findIndex(x=>x.id===id),j=i+d;if(j<0||j>=g.length)return;[g[i],g[j]]=[g[j],g[i]];save();go('adm')}
+function gSet(id,k,v){if(k==='nom'&&!String(v).trim())return go('adm');D.grades.find(g=>g.id===id)[k]=v;save();go('adm')}
+function gDel(id){if(D.users.some(u=>u.gid===id)||D.codes.some(k=>k.gid===id)||id===me.gid)return alert('Impossible : ce grade est utilisé par un agent ou un code.');if(confirm('Supprimer ce grade ?')){D.grades=D.grades.filter(g=>g.id!==id);save();go('adm')}}
+function gAdd(){const n=$('#gn').value.trim();if(!n)return;if(D.grades.some(g=>g.nom===n))return alert('Ce grade existe déjà.');D.grades.push({id:Math.max(0,...D.grades.map(g=>g.id))+1,nom:n,perm:+$('#gp').value});save();go('adm')}
+const uSet=(id,k,v)=>{D.users.find(u=>u.id===id)[k]=v;save()},uTog=id=>{const u=D.users.find(x=>x.id===id);u.on=u.on===false;save();go('adm')};
+function kAdd(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>a[x%a.length]).join('');
+ D.codes.unshift({code:'PN-'+r(4)+'-'+r(4),gid:+$('#kg').value,max:+$('#km').value||1,used:0,on:true});save();go('adm')}
+const kTog=c=>{const k=D.codes.find(x=>x.code===c);k.on=k.on===false;save();go('adm')},kDel=c=>{D.codes=D.codes.filter(x=>x.code!==c);save();go('adm')};
+function resetAll(){if(confirm('Effacer toutes les données pour tout le monde ?'))db.ref(DB_ROOT).remove().then(()=>db.ref(DB_ROOT+'chat').remove()).then(()=>{localStorage.removeItem('pn_s');location.reload()})}
+
+init();
+</script>
+</body>
+</html>
