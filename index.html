@@ -63,7 +63,7 @@ label{display:block;margin-top:10px;color:var(--m);font-size:12px}label input,la
 /* ===== CONFIG ===== */
 const FB={databaseURL:"https://fdo-belle-roche-default-rtdb.europe-west1.firebasedatabase.app",projectId:"fdo-belle-roche"};
 const WEBHOOK="https://discord.com/api/webhooks/1576353275610005677/FqXDFELmtr_chC1lBfmrnw5gS8IYlx73nQOtiJHuuT4HwowwB05KGhSPNihOzSe3UgJa";
-const BOOT_CODE="PROCUREUR-2026"; // code de 1re inscription (grade Directeur général)
+const BOOT_CODE="PROCUREUR-2026";
 const DB_ROOT="pn_v3";
 
 /* ===== Données par défaut ===== */
@@ -140,9 +140,8 @@ CP 222-37|Détention / transport / vente de stupéfiants|d|7500000|0|10 ans de p
 CP 222-35|Production de stupéfiants|d|7500000|0|20 ans de réclusion criminelle
 CP L2339-5|Arme cat. A/B sans autorisation|d|75000|0|5 ans de prison, confiscation
 CP L2339-9|Port d'arme sans motif légitime|d|15000|0|1 an de prison, confiscation`
- .split('
-').map((l,i)=>{const[a,t,c,f,p,pe]=l.split('|');return{id:i+1,art:a,t,c,f:+f,p:+p,pe:pe||''}});
-const CATS={c:'Attitudes envers les forces de l'ordre',r:'Code de la route',d:'Délits et crimes'};
+ .split('\n').map((l,i)=>{const[a,t,c,f,p,pe]=l.split('|');return{id:i+1,art:a,t,c,f:+f,p:+p,pe:pe||''}});
+const CATS={c:"Attitudes envers les forces de l'ordre",r:"Code de la route",d:"Délits et crimes"};
 
 /* ===== Base Firebase (partagée en direct) ===== */
 const KEYS=['grades','codes','users','inf','cit','ints','wanted','seized','rap'];
@@ -153,7 +152,7 @@ const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const eur=n=>new Intl.NumberFormat('fr-FR').format(n)+' €';
 const fd=i=>new Date(i).toLocaleString('fr-FR');
-const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pn$'+s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 function save(){KEYS.forEach(k=>{const j=JSON.stringify(D[k]);if(j!==last[k]){last[k]=j;db.ref(DB_ROOT+'/'+k).set(JSON.parse(j))}})}
 function init(){
@@ -181,8 +180,8 @@ let lm='login';
 const loginV=()=>`<div id="login"><div class="card"><h1>Police Nationale</h1><p class="m">Portail interne — Nova Life</p>
 <div class="tabs"><button class="${lm=='login'?'on':''}" onclick="lm='login';app()">Connexion</button><button class="${lm=='signup'?'on':''}" onclick="lm='signup';app()">Créer un compte</button></div>
 <label>Prénom RP<input id="lp" autocomplete="off"></label><label>Nom RP<input id="ln" autocomplete="off"></label>
-<label>Mot de passe${lm=='signup'?' (6 caractères min.)':''}<input id="lw" type="password" ${lm=='login'?'onkeydown="if(event.key==='Enter')auth()"':''}></label>
-${lm=='signup'?'<label>Code d'accès policier<input id="lc" autocomplete="off" onkeydown="if(event.key==='Enter')auth()"></label>':''}
+<label>Mot de passe${lm=='signup'?' (6 caractères min.)':''}<input id="lw" type="password" ${lm=='login'?'onkeydown="if(event.key===\'Enter\')auth()"':''}></label>
+${lm=='signup'?'<label>Code d\'accès policier<input id="lc" autocomplete="off" onkeydown="if(event.key===\'Enter\')auth()"></label>':''}
 <div class="err" id="le"></div><button class="pri" style="width:100%" onclick="auth()">${lm=='login'?'Se connecter':'Créer mon compte'}</button></div></div>`;
 async function auth(){const p=$('#lp').value.trim(),n=$('#ln').value.trim(),w=$('#lw').value,er=t=>$('#le').textContent=t;
  if(!p||!n||!w)return er('Remplis tous les champs.');
