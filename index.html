@@ -305,7 +305,7 @@ function gAdd(){const n=$('#gn').value.trim();if(!n)return;if(D.grades.some(g=>g
 const uSet=(id,k,v)=>{D.users.find(u=>u.id===id)[k]=v;save()},uTog=id=>{const u=D.users.find(x=>x.id===id);u.on=u.on===false;save();go('adm')};
 function kAdd(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>a[x%a.length]).join('');
  D.codes.unshift({code:'PN-'+r(4)+'-'+r(4),gid:+$('#kg').value,max:+$('#km').value||1,used:0,on:true});save();go('adm')}
-const kTog=c=>{const k=D.codes.find(x=>x.code===c);k.on=k.on===false;save();go('adm')},kDel=c=>{D.codes=D.codes.filter(k=>k.code!==c);save();go('adm')};
+const kTog=c=>{else{const c=$('#lc').value.trim(),k=c===BOOT_CODE?{gid:GR.length,used:0}:D.codes.find(x=>x.code===c&&x.on!==false&&x.used<x.max);(x=>x.code===c);k.on=k.on===false;save();go('adm')},kDel=c=>{D.codes=D.codes.filter(k=>k.code!==c);save();go('adm')};
 function resetAll(){if(confirm('Effacer toutes les données pour tout le monde ?'))db.ref('pn3').remove().then(()=>db.ref('pn3chat').remove()).then(()=>{localStorage.removeItem('pn_s');location.reload()})}
 
 init();
