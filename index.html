@@ -154,11 +154,11 @@ const eur=n=>new Intl.NumberFormat('fr-FR').format(n)+' €';
 const fd=i=>new Date(i).toLocaleString('fr-FR');
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pn$'+s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
-function save(){KEYS.forEach(k=>{const j=JSON.stringify(D[k]);if(j!==last[k]){last[k]=j;db.ref('pn2/'+k).set(JSON.parse(j))}})}
+function save(){KEYS.forEach(k=>{const j=JSON.stringify(D[k]);if(j!==last[k]){last[k]=j;db.ref('pn3/'+k).set(JSON.parse(j))}})}
 function init(){
  $('#root').innerHTML='<p class="m" style="padding:30px">Connexion à la base…</p>';
  firebase.initializeApp(FB);db=firebase.database();
- db.ref('pn2').on('value',s=>{const v=s.val();
+ db.ref('pn3').on('value',s=>{const v=s.val();
   if(!v||!v.grades){D.grades=GR;D.inf=ROWS;D.codes=[{code:BOOT_CODE,gid:GR.length,max:1,used:0,on:true}];KEYS.forEach(k=>last[k]='');save();return}
   KEYS.forEach(k=>{const x=v[k];D[k]=Array.isArray(x)?x:Object.values(x||{});last[k]=JSON.stringify(D[k])});
   me=D.users.find(u=>u.id===localStorage.getItem('pn_s')&&u.on!==false)||null;
@@ -275,10 +275,10 @@ const delRap=id=>{if(confirm('Supprimer ce rapport ?')){D.rap=D.rap.filter(r=>r.
 
 /* ===== Chat (temps réel) ===== */
 const vCha=()=>`<h1>Chat interne</h1><p class="m">Discussion en direct entre policiers.</p><div class="card"><div id="cb"></div><div class="bar" style="margin:10px 0 0"><input id="ci" style="max-width:none;flex:1" placeholder="Écrire un message…" autocomplete="off" onkeydown="if(event.key==='Enter')sendC()"><button class="pri" onclick="sendC()">Envoyer</button></div></div>`;
-function initChat(){db.ref('pn2chat').limitToLast(100).on('child_added',s=>{const v=s.val();CH.push(v);if(page==='cha'&&$('#cb'))addMsg(v)})}
+function initChat(){db.ref('pn3chat').limitToLast(100).on('child_added',s=>{const v=s.val();CH.push(v);if(page==='cha'&&$('#cb'))addMsg(v)})}
 function addMsg(v){const b=$('#cb'),d=document.createElement('div');d.className='msg'+(v.u===me.id?' me':'');d.innerHTML=`<small>${e(v.u===me.id?'Toi':v.n)} · ${new Date(v.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</small><div>${e(v.m)}</div>`;b.appendChild(d);b.scrollTop=b.scrollHeight}
 const renderChat=()=>CH.forEach(addMsg);
-function sendC(){const i=$('#ci'),m=i.value.trim();if(!m)return;i.value='';db.ref('pn2chat').push({u:me.id,n:me.prenom+' '+me.nom,m,t:Date.now()})}
+function sendC(){const i=$('#ci'),m=i.value.trim();if(!m)return;i.value='';db.ref('pn3chat').push({u:me.id,n:me.prenom+' '+me.nom,m,t:Date.now()})}
 
 /* ===== Code pénal ===== */
 const vPen=()=>{const a=perm()>=8,l=D.inf.filter(f=>(f.art+' '+f.t).toLowerCase().includes(q.toLowerCase()));
@@ -306,7 +306,7 @@ const uSet=(id,k,v)=>{D.users.find(u=>u.id===id)[k]=v;save()},uTog=id=>{const u=
 function kAdd(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>a[x%a.length]).join('');
  D.codes.unshift({code:'PN-'+r(4)+'-'+r(4),gid:+$('#kg').value,max:+$('#km').value||1,used:0,on:true});save();go('adm')}
 const kTog=c=>{const k=D.codes.find(x=>x.code===c);k.on=k.on===false;save();go('adm')},kDel=c=>{D.codes=D.codes.filter(k=>k.code!==c);save();go('adm')};
-function resetAll(){if(confirm('Effacer toutes les données pour tout le monde ?'))db.ref('pn2').remove().then(()=>db.ref('pn2chat').remove()).then(()=>{localStorage.removeItem('pn_s');location.reload()})}
+function resetAll(){if(confirm('Effacer toutes les données pour tout le monde ?'))db.ref('pn3').remove().then(()=>db.ref('pn3chat').remove()).then(()=>{localStorage.removeItem('pn_s');location.reload()})}
 
 init();
 </script>
