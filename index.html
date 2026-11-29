@@ -4590,6 +4590,243 @@ majBoutonTheme();
   else showLogin();
 })();
 
+  // =====================================================================
+// AJOUT : droits par grade + recherche et édition des infractions
+// À COLLER TOUT EN BAS de ton <script>, juste avant la balise </script>.
+// Aucune autre ligne du fichier n'est à modifier.
+// =====================================================================
+
+const normaliser = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// ---------- Droits par grade ----------
+const DROITS = [
+  ['supprimer_casier',  'Supprimer interpellations / amendes (casier)'],
+  ['supprimer_rapport', 'Supprimer des rapports'],
+  ['supprimer_plainte', 'Supprimer des plaintes'],
+  ['gerer_citoyens',    'Modifier / supprimer une fiche citoyen'],
+  ['gerer_vehicules',   'Supprimer des véhicules PN'],
+];
+
+// La Direction a tous les droits ; les autres grades ont ceux cochés dans Administration.
+function peut(cle) {
+  return !!moi && (moi.grade.niveau >= NIVEAU_DIRECTION || (moi.grade.droits || []).includes(cle));
+}
+
+const _showAppPolice = showAppPolice;
+showAppPolice = async function () {
+  const { data } = await sb.from('grades').select('droits').eq('id', moi.grade_id).maybeSingle();
+  moi.grade.droits = (data && data.droits) || [];
+  return _showAppPolice();
+};
+
+// Remplace les boutons "Supprimer" d'une liste par des boutons qui respectent les droits.
+function reBrancher(sel, cle, table, apres, texte) {
+  $$(sel).forEach((old) => {
+    const b = old.cloneNode(true);
+    old.replaceWith(b);
+    b.classList.toggle('locked', !peut(cle));
+    b.addEventListener('click', async () => {
+      if (!peut(cle)) return toast("Ton grade n'a pas ce droit.");
+      if (!confirm(texte)) return;
+      const id = b.dataset.id || b.closest('[data-id]').dataset.id;
+      const { error } = await sb.from(table).delete().eq('id', id);
+      if (error) return toast("Suppression refusée par la base (as-tu exécuté 2_droits_grades.sql ?).");
+      if (table === 'vehicules_pn') {
+        const v = vehiculesCache.find((x) => x.id === id);
+        if (v && v.image_path) sb.storage.from('vehicules').remove([v.image_path]);
+      }
+      toast('Supprimé.');
+      apres();
+    });
+  });
+}
+
+const _lAm = loadAmendes;
+loadAmendes = async function () {
+  await _lAm();
+  reBrancher('.supprimer-amende-btn', 'supprimer_casier', 'interpellations',
+    () => { loadAmendes(); refreshCompteurs(); }, 'Supprimer définitivement cette amende ? Irréversible.');
+};
+
+const _lPdf = loadInterventionsPdf;
+loadInterventionsPdf = async function () {
+  await _lPdf();
+  reBrancher('.supprimer-interp-btn', 'supprimer_casier', 'interpellations',
+    () => { loadInterventionsPdf(); refreshCompteurs(); }, 'Supprimer définitivement cette interpellation ? Elle disparaît du casier. Irréversible.');
+  reBrancher('.supprimer-rapport-btn', 'supprimer_rapport', 'rapports',
+    () => loadInterventionsPdf(), 'Supprimer définitivement ce rapport ? Irréversible.');
+};
+
+const _lRap = loadRapports;
+loadRapports = async function () {
+  await _lRap();
+  reBrancher('.supprimer-rapport-inline-btn', 'supprimer_rapport', 'rapports',
+    () => loadRapports(), 'Supprimer définitivement ce rapport ? Irréversible.');
+};
+
+const _lPl = loadPlaintes;
+loadPlaintes = async function () {
+  await _lPl();
+  reBrancher('.pl-del-btn', 'supprimer_plainte', 'plaintes',
+    () => loadPlaintes(), 'Supprimer définitivement cette plainte ? Irréversible.');
+};
+
+const _lVeh = loadVehicules;
+loadVehicules = async function () {
+  await _lVeh();
+  reBrancher('.veh-del-btn', 'gerer_vehicules', 'vehicules_pn',
+    () => loadVehicules(), 'Supprimer définitivement ce véhicule ? Irréversible.');
+};
+
+const _rcd = renderCitoyenDetail;
+renderCitoyenDetail = function (c, edit) {
+  _rcd(c, edit);
+  if (edit) return;
+  const neuf = (selecteur, action) => {
+    const o = $(selecteur), b = o.cloneNode(true);
+    o.replaceWith(b);
+    b.classList.toggle('locked', !peut('gerer_citoyens'));
+    b.addEventListener('click', () => (peut('gerer_citoyens') ? action() : toast("Ton grade n'a pas ce droit.")));
+  };
+  neuf('#btn-modifier-citoyen', () => renderCitoyenDetail(c, true));
+  neuf('#btn-supprimer-citoyen', () => supprimerCitoyen(c));
+};
+
+// ---------- Panneau "Droits par grade" (Administration) ----------
+function rendreDroitsGrades() {
+  const carte = $('#grades-list').parentElement;
+  let box = $('#droits-grades');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'droits-grades';
+    box.style.marginTop = '22px';
+    carte.appendChild(box);
+  }
+  box.innerHTML = `
+    <h4 style="margin:0 0 4px;">Droits spéciaux par grade</h4>
+    <p style="font-size:.82rem;color:var(--ink-soft);margin:0 0 8px;">Coche ce que chaque grade a le droit de faire. Les grades « Direction » ont tous les droits.</p>`
+    + gradesTries.map((g) => {
+      const dir = (g.permission == null ? 1 : g.permission) >= NIVEAU_DIRECTION;
+      const d = g.droits || [];
+      return `<details style="border-bottom:1px solid var(--paper-dim);padding:8px 0;">
+        <summary style="cursor:pointer;font-weight:600;">${escapeHtml(g.nom)} <span style="font-weight:400;font-size:.78rem;color:var(--ink-soft);">${dir ? 'tous les droits' : d.length + ' droit(s)'}</span></summary>
+        <div style="display:grid;gap:7px;margin:10px 0 4px 6px;">
+          ${DROITS.map(([k, lab]) => `<label style="display:flex;gap:8px;align-items:center;font-size:.86rem;cursor:pointer;">
+            <input type="checkbox" class="droit-cb" data-grade="${g.id}" data-k="${k}" ${dir || d.includes(k) ? 'checked' : ''} ${dir ? 'disabled' : ''} style="accent-color:var(--brass);"> ${lab}</label>`).join('')}
+        </div></details>`;
+    }).join('');
+  $$('.droit-cb', box).forEach((cb) => cb.addEventListener('change', async () => {
+    const id = Number(cb.dataset.grade);
+    const cles = $$(`.droit-cb[data-grade="${id}"]`, box).filter((x) => x.checked).map((x) => x.dataset.k);
+    const { error } = await sb.from('grades').update({ droits: cles }).eq('id', id);
+    if (error) { cb.checked = !cb.checked; return toast("Erreur (as-tu exécuté 2_droits_grades.sql ?)."); }
+    gradesTries.find((x) => x.id === id).droits = cles;
+    toast('Droits mis à jour.');
+  }));
+}
+
+const _lGr = loadGrades;
+loadGrades = async function () {
+  await _lGr();
+  if (moi.grade.niveau >= NIVEAU_DIRECTION && gradesTries.length) rendreDroitsGrades();
+};
+
+// ---------- Recherche d'infraction dans "Nouvelle interpellation" ----------
+function filtrerInfractions() {
+  const q = normaliser($('#infraction-search').value);
+  const box = $('#infraction-checklist');
+  $$('.infraction-row', box).forEach((r) => {
+    r.style.display = !q || normaliser(r.textContent).includes(q) || r.querySelector('input').checked ? '' : 'none';
+  });
+  $$('h4', box).forEach((h) => {
+    let n = h.nextElementSibling, visible = false;
+    while (n && n.tagName !== 'H4') { if (n.style.display !== 'none') visible = true; n = n.nextElementSibling; }
+    h.style.display = visible ? '' : 'none';
+  });
+}
+
+const _ric = renderInfractionChecklist;
+renderInfractionChecklist = function () {
+  _ric();
+  let s = $('#infraction-search');
+  if (!s) {
+    s = document.createElement('input');
+    s.id = 'infraction-search';
+    s.type = 'search';
+    s.placeholder = 'Rechercher une infraction…';
+    s.autocomplete = 'off';
+    s.style.cssText = "width:100%;margin-bottom:6px;padding:9px 12px;border:1px solid var(--paper-line);border-radius:4px;font-family:'Inter';font-size:.92rem;background:var(--paper);color:var(--ink);";
+    $('#infraction-checklist').before(s);
+    s.addEventListener('input', filtrerInfractions);
+  }
+  s.value = '';
+};
+
+// ---------- Administration : modifier le titre, supprimer, rechercher ----------
+loadInfractionsAdmin = async function () {
+  if (moi.grade.niveau < NIVEAU_DIRECTION) return;
+  const tbody = $('#infractions-tbody');
+  let s = $('#inf-admin-search');
+  if (!s) {
+    s = document.createElement('input');
+    s.id = 'inf-admin-search';
+    s.type = 'search';
+    s.placeholder = 'Rechercher une infraction…';
+    s.autocomplete = 'off';
+    s.style.cssText = "width:100%;margin-bottom:10px;padding:9px 12px;border:1px solid var(--paper-line);border-radius:4px;font-family:'Inter';font-size:.92rem;";
+    tbody.closest('table').before(s);
+    s.addEventListener('input', () => {
+      const q = normaliser(s.value);
+      $$('tr', tbody).forEach((r) => {
+        const t = r.querySelector('.inf-edit[data-field="titre"]');
+        r.style.display = !q || (t && normaliser(t.value).includes(q)) ? '' : 'none';
+      });
+    });
+  }
+  const titreCat = { comportement: 'Titre I', route: 'Titre II', delit: 'Titre III' };
+  tbody.innerHTML = infractionsCache.map((f) => {
+    const off = f.actif === false;
+    const num = (champ, w) => `<td><input type="number" class="inf-edit" data-id="${f.id}" data-field="${champ}" value="${f[champ]}" style="width:${w}px;"></td>`;
+    return `<tr${off ? ' style="opacity:.55;"' : ''}>
+      <td style="min-width:230px;"><input class="inf-edit" data-id="${f.id}" data-field="titre" value="${escAttr(f.titre)}" maxlength="90" style="width:100%;">
+        <span style="font-size:.7rem;color:var(--ink-faint);">${titreCat[f.categorie] || ''}${off ? ' · désactivée' : ''}</span></td>
+      ${num('amende_min', 80)}${num('amende_max', 80)}${num('points', 60)}
+      <td><div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-outline inf-toggle" data-id="${f.id}" data-actif="${off ? 'false' : 'true'}">${off ? 'Réactiver' : 'Désactiver'}</button>
+        <button type="button" class="btn btn-danger inf-del" data-id="${f.id}">Supprimer</button></div></td>
+    </tr>`;
+  }).join('');
+
+  $$('.inf-edit', tbody).forEach((inp) => inp.addEventListener('change', async () => {
+    const estTitre = inp.dataset.field === 'titre';
+    const val = estTitre ? inp.value.trim() : Number(inp.value);
+    if (estTitre && !val) return loadInfractionsAdmin();
+    const { error } = await sb.from('infractions').update({ [inp.dataset.field]: val }).eq('id', inp.dataset.id);
+    if (error) toast("Erreur (les caractères < et > sont interdits dans le titre).");
+    else toast('Infraction mise à jour.');
+    await loadInfractions();
+    loadInfractionsAdmin();
+  }));
+  $$('.inf-toggle', tbody).forEach((btn) => btn.addEventListener('click', async () => {
+    const actif = btn.dataset.actif === 'true';
+    const { error } = await sb.from('infractions').update({ actif: !actif }).eq('id', btn.dataset.id);
+    if (error) return toast('Erreur.');
+    toast(actif ? "Infraction désactivée : elle n'apparaît plus dans le formulaire, l'historique est conservé." : 'Infraction réactivée.');
+    await loadInfractions();
+    loadInfractionsAdmin();
+  }));
+  $$('.inf-del', tbody).forEach((btn) => btn.addEventListener('click', async () => {
+    const f = infractionsCache.find((x) => x.id == btn.dataset.id);
+    if (!f || !confirm(`Supprimer « ${f.titre} » ?\n\nLes anciens casiers qui la contiennent n'afficheront plus son nom. Préfère « Désactiver » pour garder l'historique.`)) return;
+    const { error } = await sb.from('infractions').delete().eq('id', f.id);
+    if (error) return toast('Suppression impossible. Désactive-la plutôt.');
+    toast('Infraction supprimée.');
+    await loadInfractions();
+    loadInfractionsAdmin();
+  }));
+  s.dispatchEvent(new Event('input'));
+};
+  
 </script>
 </body>
 </html>
