@@ -4102,6 +4102,7 @@ async function appelerWebhook(type, embed) {
   try {
     const { error } = await sb.functions.invoke('discord-webhook', { body: { type, embed } });
     if (!error) return 'ok';
+    console.error('discord-webhook :', error);
     const code = error.context && error.context.status;
     if (code === 503) return 'non_configure';
     if (code === 404) return 'introuvable';
