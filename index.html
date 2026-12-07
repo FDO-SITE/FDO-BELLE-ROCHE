@@ -4103,6 +4103,7 @@ async function appelerWebhook(type, embed) {
     const { error } = await sb.functions.invoke('discord-webhook', { body: { type, embed } });
     if (!error) return 'ok';
     console.error('discord-webhook :', error);
+    appelerWebhook.detail = `${error.name || 'Erreur'} — ${error.message || ''}`.slice(0, 160);
     const code = error.context && error.context.status;
     if (code === 503) return 'non_configure';
     if (code === 404) return 'introuvable';
@@ -4110,6 +4111,7 @@ async function appelerWebhook(type, embed) {
     if (code === 502) return 'discord';
     return 'erreur';
   } catch (e) {
+    appelerWebhook.detail = `${e.name || 'Erreur'} — ${e.message || ''}`.slice(0, 160);
     return 'erreur';
   }
 }
@@ -4916,7 +4918,7 @@ function messageWebhook(statut) {
   if (statut === 'introuvable') return "Fonction discord-webhook introuvable : elle n'est pas encore déployée dans Supabase.";
   if (statut === 'refuse') return "Envoi refusé : ton grade n'a pas le droit pour ce webhook (Procureur / Juge ou droit « tribunal »).";
   if (statut === 'discord') return "Discord a refusé l'envoi : l'URL du webhook dans les secrets Supabase est incorrecte.";
-  return "Impossible de joindre la fonction discord-webhook (vérifie qu'elle est déployée, puis les logs dans Supabase).";
+  return "Impossible de joindre la fonction discord-webhook. Détail technique : " + (appelerWebhook.detail || 'inconnu');
 }
 
 // ---------- Fenêtre générique ----------
