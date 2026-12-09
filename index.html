@@ -5047,87 +5047,76 @@ function ouvrirConvocation(preset) {
 }
 
 // ---------- JUGEMENT ----------
-function ouvrirJugement(preset, interpPreset) {
+// L'amende totale de l'interpellation est remplacée par l'amende finale (via la fonction SQL rendre_jugement).
+async function ouvrirJugement(preset, interpId) {
   if (!peutTribunal()) return toast("Réservé au Procureur et au Juge.");
+  const { data: interp, error: errI } = await sb.from('interpellations')
+    .select('id, created_at, montant_total, infraction_ids').eq('id', interpId).maybeSingle();
+  if (errI || !interp) return toast("Impossible de charger cette amende.");
+
+  const titres = (interp.infraction_ids || [])
+    .map((id) => infractionsCache.find((f) => f.id === id)?.titre).filter(Boolean).join(', ');
+  const dateInterp = new Date(interp.created_at).toLocaleDateString('fr-FR');
+
   const ov = ouvrirModalTribunal(
     'Jugement',
-    "Le jugement est enregistré, puis un embed détaillé est envoyé sur le webhook Discord des jugements.",
+    "L'amende totale sera remplacée par l'amende finale, puis un embed détaillé est envoyé sur Discord.",
     `
-      <div class="field-inline" style="margin-top:12px;"><label for="tr-interp">Amende concernée (facultatif, pour référence)</label>
-        <select id="tr-interp"><option value="">Aucune amende liée</option></select></div>
+      <div class="field-inline" style="margin-top:12px;"><label>Amende concernée</label>
+        <div>${dateInterp} — <strong>${euros(interp.montant_total)}</strong>${titres ? `<br><span style="font-size:.84rem;color:var(--ink-soft);">${escapeHtml(titres)}</span>` : ''}</div></div>
       <div class="grid-2" style="margin-top:12px;">
-        <div class="field-inline"><label for="tr-amende">Amende finale (€)</label><input id="tr-amende" type="number" min="0" step="1" value="0"></div>
+        <div class="field-inline"><label for="tr-amende">Amende finale (€)</label><input id="tr-amende" type="number" min="0" step="1" value="${Number(interp.montant_total) || 0}"></div>
         <div class="field-inline"><label for="tr-prison">Peine de prison finale</label><input id="tr-prison" maxlength="120" value="Aucune" placeholder="Ex : 6 mois ferme"></div>
       </div>
       <div class="field-inline" style="margin-top:12px;"><label for="tr-note">Note (si nécessaire)</label><textarea id="tr-note" rows="3" maxlength="800"></textarea></div>`,
-    'Enregistrer le jugement',
+    'Rendre le jugement',
     preset
   );
 
-  const selInterp = $('#tr-interp', ov);
-  const chargerInterps = async (c) => {
-    c = c || citoyenChoisi(ov);
-    selInterp.innerHTML = '<option value="">Aucune amende liée</option>';
-    if (!c) return;
-    const { data } = await sb.from('interpellations')
-      .select('id, created_at, montant_total, infraction_ids')
-      .eq('citoyen_id', c.id).order('created_at', { ascending: false }).limit(20);
-    ov._interps = data || [];
-    selInterp.innerHTML += ov._interps.map((i) => {
-      const titres = (i.infraction_ids || []).map((id) => infractionsCache.find((f) => f.id === id)?.titre).filter(Boolean).join(', ');
-      return `<option value="${escAttr(String(i.id))}">${new Date(i.created_at).toLocaleDateString('fr-FR')} — ${euros(i.montant_total)} — ${escapeHtml(titres).slice(0, 60)}</option>`;
-    }).join('');
-    if (interpPreset) selInterp.value = String(interpPreset);
-  };
-  if (preset) chargerInterps(preset); else brancherRechercheCitoyen(ov, chargerInterps);
-
   $('#tr-envoyer', ov).addEventListener('click', async () => {
-    const c = citoyenChoisi(ov);
     const amende = Math.round(Number($('#tr-amende', ov).value));
     const prison = $('#tr-prison', ov).value.trim() || 'Aucune';
     const note = $('#tr-note', ov).value.trim();
-    const interpId = selInterp.value || null;
-    if (!c) return toast('Sélectionne un citoyen.');
     if (!Number.isFinite(amende) || amende < 0) return toast('Amende finale invalide.');
 
     const btn = $('#tr-envoyer', ov);
     btn.disabled = true;
-    const { error } = await sb.from('jugements').insert({
-      citoyen_id: c.id,
-      interpellation_id: interpId,
-      amende_finale: amende,
-      peine_prison: prison,
-      note: note || null,
-      juge_id: moi.id,
+    const { data: res, error } = await sb.rpc('rendre_jugement', {
+      p_interpellation: String(interp.id),
+      p_amende: amende,
+      p_prison: prison,
+      p_note: note || null,
     });
     if (error) {
       btn.disabled = false;
-      return toast("Enregistrement impossible : as-tu exécuté 4_convocation_jugement.sql dans Supabase ?");
+      console.error('rendre_jugement :', error);
+      return toast(error.code === 'PGRST202'
+        ? "Fonction rendre_jugement absente : exécute 4_convocation_jugement.sql dans Supabase."
+        : 'Jugement refusé : ' + error.message);
     }
 
-    const interp = interpId ? (ov._interps || []).find((i) => String(i.id) === interpId) : null;
+    const ancien = res && res.ancien_montant != null ? Number(res.ancien_montant) : Number(interp.montant_total);
     const fields = [
-      { name: 'Citoyen jugé', value: `${c.prenom} ${c.nom}`, inline: true },
+      { name: 'Citoyen jugé', value: `${preset.prenom} ${preset.nom}`, inline: true },
+      { name: 'Amende initiale', value: euros(ancien), inline: true },
       { name: 'Amende finale', value: euros(amende), inline: true },
       { name: 'Peine de prison', value: prison, inline: true },
+      { name: 'Interpellation du', value: dateInterp, inline: true },
     ];
-    if (interp) {
-      const titres = (interp.infraction_ids || []).map((id) => infractionsCache.find((f) => f.id === id)?.titre).filter(Boolean).join(', ');
-      fields.push({ name: 'Interpellation concernée', value: `${new Date(interp.created_at).toLocaleDateString('fr-FR')} — ${euros(interp.montant_total)}${titres ? '\n' + titres : ''}`.slice(0, 1000) });
-    }
+    if (titres) fields.push({ name: 'Infractions', value: titres.slice(0, 1000) });
     if (note) fields.push({ name: 'Note', value: note.slice(0, 1000) });
     fields.push({ name: 'Rendu par', value: `${moi.prenom} ${moi.nom} (${moi.grade.nom})` });
 
     const statut = await appelerWebhook('jugement', {
       title: '⚖️ Jugement rendu',
-      description: `Jugement rendu à l'encontre de **${c.prenom} ${c.nom}**.`,
+      description: `Jugement rendu à l'encontre de **${preset.prenom} ${preset.nom}**. L'amende totale est désormais de **${euros(amende)}**.`,
       color: 0xdc2626,
       fields,
       footer: { text: 'Police Nationale — Nova Life' },
     });
-    btn.disabled = false;
-    toast(statut === 'ok' ? 'Jugement enregistré et envoyé sur Discord.' : 'Jugement enregistré. ' + messageWebhook(statut));
+    toast(statut === 'ok' ? 'Jugement enregistré, amende mise à jour et embed envoyé.' : 'Jugement enregistré, amende mise à jour. ' + messageWebhook(statut));
     fermerModalTribunal();
+    loadAmendes();
   });
 }
 
