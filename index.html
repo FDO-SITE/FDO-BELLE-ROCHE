@@ -2279,9 +2279,10 @@ async function loadAmendes() {
           <button class="btn btn-brass valider-paiement-btn" data-id="${i.id}">Marquer payée</button>
           <button class="btn btn-danger supprimer-amende-btn ${estDirection ? '' : 'locked'}" data-id="${i.id}">Supprimer</button>
           ${i.citoyen && peutTribunal() ? `
-          <div style="flex-basis:100%;display:flex;gap:6px;">
+          <div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-outline tribunal-conv-btn" data-citoyen="${escAttr(String(i.citoyen_id))}" data-nom="${escAttr(i.citoyen.nom)}" data-prenom="${escAttr(i.citoyen.prenom)}">Convocation</button>
             <button class="btn btn-outline tribunal-jug-btn" data-citoyen="${escAttr(String(i.citoyen_id))}" data-nom="${escAttr(i.citoyen.nom)}" data-prenom="${escAttr(i.citoyen.prenom)}" data-interp="${escAttr(String(i.id))}">Jugement</button>
+            <button class="btn btn-outline tribunal-inf-btn" data-citoyen="${escAttr(String(i.citoyen_id))}" data-nom="${escAttr(i.citoyen.nom)}" data-prenom="${escAttr(i.citoyen.prenom)}" data-interp="${escAttr(String(i.id))}">Modifier les infractions</button>
           </div>` : ''}
         </td>
       </tr>
@@ -2292,6 +2293,9 @@ async function loadAmendes() {
     ouvrirConvocation({ id: btn.dataset.citoyen, nom: btn.dataset.nom, prenom: btn.dataset.prenom })));
   $$('.tribunal-jug-btn', tbody).forEach(btn => btn.addEventListener('click', () =>
     ouvrirJugement({ id: btn.dataset.citoyen, nom: btn.dataset.nom, prenom: btn.dataset.prenom }, btn.dataset.interp)));
+
+  $$('.tribunal-inf-btn', tbody).forEach(btn => btn.addEventListener('click', () =>
+    ouvrirModifInfractions({ id: btn.dataset.citoyen, nom: btn.dataset.nom, prenom: btn.dataset.prenom }, btn.dataset.interp)));
 
   $$('.supprimer-amende-btn', tbody).forEach(btn => btn.addEventListener('click', async () => {
     if (!estDirection) return toast("Réservé à la Direction (Commissaire et +).");
@@ -5115,6 +5119,116 @@ async function ouvrirJugement(preset, interpId) {
       footer: { text: 'Police Nationale — Nova Life' },
     });
     toast(statut === 'ok' ? 'Jugement enregistré, amende mise à jour et embed envoyé.' : 'Jugement enregistré, amende mise à jour. ' + messageWebhook(statut));
+    fermerModalTribunal();
+    loadAmendes();
+  });
+}
+
+// ---------- MODIFIER LES INFRACTIONS (Procureur / Juge) ----------
+// Remplace les infractions de l'amende et recalcule le total selon le barème (x2 si garde à vue manuelle).
+async function ouvrirModifInfractions(preset, interpId) {
+  if (!peutTribunal()) return toast("Réservé au Procureur et au Juge.");
+  const { data: interp, error: errI } = await sb.from('interpellations')
+    .select('id, created_at, montant_total, infraction_ids, garde_a_vue, garde_a_vue_duree')
+    .eq('id', interpId).maybeSingle();
+  if (errI || !interp) return toast("Impossible de charger cette amende.");
+
+  const actuelles = (interp.infraction_ids || []).map(Number);
+  const multiplicateur = interp.garde_a_vue_duree ? 2 : 1;
+  const liste = infractionsCache
+    .filter((f) => f.actif !== false || actuelles.includes(f.id))
+    .sort((a, b) => String(a.categorie).localeCompare(String(b.categorie)) || String(a.titre).localeCompare(String(b.titre)));
+
+  const ov = ouvrirModalTribunal(
+    'Modifier les infractions',
+    "Le total de l'amende est recalculé selon le barème. Un embed récapitulatif est envoyé sur Discord.",
+    `
+      <div class="field-inline" style="margin-top:12px;">
+        <label for="tr-isearch">Infractions retenues</label>
+        <input id="tr-isearch" type="search" placeholder="Filtrer les infractions…" autocomplete="off">
+        <div id="tr-ilist" style="margin-top:6px;max-height:240px;overflow:auto;border:1px solid var(--paper-line);border-radius:8px;padding:6px;">
+          ${liste.map((f) => `
+            <label class="tr-irow" style="display:flex;gap:8px;align-items:center;padding:5px 4px;cursor:pointer;">
+              <input type="checkbox" class="tr-icheck" data-id="${f.id}" ${actuelles.includes(f.id) ? 'checked' : ''}>
+              <span style="flex:1;">${escapeHtml(f.titre)}<small style="color:var(--ink-soft);"> — ${escapeHtml(String(f.categorie || ''))}</small></span>
+              <strong>${euros(f.amende_max)}</strong>
+            </label>`).join('')}
+        </div>
+      </div>
+      <div id="tr-itotal" style="margin-top:10px;font-size:.92rem;"></div>
+      <div class="field-inline" style="margin-top:12px;"><label for="tr-imotif">Motif de la modification</label><input id="tr-imotif" maxlength="300" placeholder="Ex : requalification des faits"></div>`,
+    'Enregistrer les modifications',
+    preset
+  );
+
+  const cochees = () => $$('.tr-icheck:checked', ov).map((cb) => Number(cb.dataset.id));
+  const calcul = () => {
+    const ids = cochees();
+    const base = ids.reduce((t, id) => t + (Number(infractionsCache.find((f) => f.id === id)?.amende_max) || 0), 0);
+    return { ids, total: base * multiplicateur };
+  };
+  const majTotal = () => {
+    const { total } = calcul();
+    $('#tr-itotal', ov).innerHTML = `Total actuel : <strong>${euros(interp.montant_total)}</strong> → nouveau total : <strong>${euros(total)}</strong>${multiplicateur === 2 ? ' <small>(garde à vue : amende doublée)</small>' : ''}`;
+  };
+  ov.addEventListener('change', (e) => { if (e.target.classList.contains('tr-icheck')) majTotal(); });
+  $('#tr-isearch', ov).addEventListener('input', (e) => {
+    const q = normaliser(e.target.value);
+    $$('.tr-irow', ov).forEach((r) => {
+      r.style.display = !q || normaliser(r.textContent).includes(q) || r.querySelector('input').checked ? 'flex' : 'none';
+    });
+  });
+  majTotal();
+
+  $('#tr-envoyer', ov).addEventListener('click', async () => {
+    const { ids, total } = calcul();
+    const motif = $('#tr-imotif', ov).value.trim();
+    if (!ids.length) return toast('Sélectionne au moins une infraction.');
+    if (motif.length < 3) return toast('Indique le motif de la modification.');
+
+    const infs = ids.map((id) => infractionsCache.find((f) => f.id === id)).filter(Boolean);
+    const peine = infs.map((f) => f.peine).filter(Boolean).join(' ; ') || null;
+    const gav = infs.some((f) => f.garde_a_vue) || !!interp.garde_a_vue_duree;
+
+    const btn = $('#tr-envoyer', ov);
+    btn.disabled = true;
+    const { error } = await sb.rpc('modifier_infractions_amende', {
+      p_interpellation: String(interp.id),
+      p_infraction_ids: ids.join(','),
+      p_montant: total,
+      p_peine: peine,
+      p_garde_a_vue: gav,
+    });
+    if (error) {
+      btn.disabled = false;
+      console.error('modifier_infractions_amende :', error);
+      return toast(error.code === 'PGRST202'
+        ? "Fonction absente : exécute 4_convocation_jugement.sql dans Supabase."
+        : 'Modification refusée : ' + error.message);
+    }
+
+    const titre = (id) => infractionsCache.find((f) => f.id === id)?.titre;
+    const ajoutees = ids.filter((id) => !actuelles.includes(id)).map(titre).filter(Boolean);
+    const retirees = actuelles.filter((id) => !ids.includes(id)).map(titre).filter(Boolean);
+    const fields = [
+      { name: 'Citoyen', value: `${preset.prenom} ${preset.nom}`, inline: true },
+      { name: 'Total', value: `${euros(interp.montant_total)} → ${euros(total)}`, inline: true },
+      { name: 'Interpellation du', value: new Date(interp.created_at).toLocaleDateString('fr-FR'), inline: true },
+      { name: 'Infractions retenues', value: infs.map((f) => f.titre).join(', ').slice(0, 1000) },
+    ];
+    if (ajoutees.length) fields.push({ name: 'Ajoutées', value: ajoutees.join(', ').slice(0, 1000) });
+    if (retirees.length) fields.push({ name: 'Retirées', value: retirees.join(', ').slice(0, 1000) });
+    fields.push({ name: 'Motif', value: motif.slice(0, 500) });
+    fields.push({ name: 'Modifiée par', value: `${moi.prenom} ${moi.nom} (${moi.grade.nom})` });
+
+    const statut = await appelerWebhook('jugement', {
+      title: '📝 Infractions modifiées',
+      description: `Les infractions de **${preset.prenom} ${preset.nom}** ont été modifiées.`,
+      color: 0xf59e0b,
+      fields,
+      footer: { text: 'Police Nationale — Nova Life' },
+    });
+    toast(statut === 'ok' ? 'Infractions modifiées et embed envoyé.' : 'Infractions modifiées. ' + messageWebhook(statut));
     fermerModalTribunal();
     loadAmendes();
   });
